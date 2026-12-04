@@ -14,6 +14,7 @@
 #include <srrg2_solver/solver_core/variable.h>
 
 #include <Eigen/StdVector>
+#include <algorithm>
 #include <memory>
 #include <vector>
 
@@ -575,7 +576,19 @@ class SLAM_
           const geometry::Vector3_<Scalar> delta_to_loop = geometry::t2v(
               loop->m_local_map->estimate().inverse() * m_robot_in_map_);
 
-          Scalar delta_to_loop_dist = delta_to_loop.head(2).norm();
+          // distance to the candidate local map: the larger of the pose graph
+          // one and the one of its own alignment, which is the distance the
+          // tracker is left with after the switch. The two differ by the
+          // error the graph has between the two local maps, and the switch
+          // moves the robot in the map by as much. With the pose graph
+          // distance alone, the local map just left could be the closer one
+          // again right after the switch, and the tracker went back and forth
+          // between the two on every scan for as long as the robot stayed
+          // about halfway between them. With both, a switch always brings the
+          // tracker closer to the origin of its local map
+          Scalar delta_to_loop_dist =
+              std::max<Scalar>(delta_to_loop.head(2).norm(),
+                               loop->m_initial_guess.translation().norm());
           Scalar delta_to_local_dist =
               m_param_.m_tracker->getRobotInLocalMap().translation().norm();
 
