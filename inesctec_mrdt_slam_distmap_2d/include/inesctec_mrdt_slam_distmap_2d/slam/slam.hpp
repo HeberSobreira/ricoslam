@@ -567,8 +567,17 @@ class SLAM_
 
           if (delta_to_loop_dist < delta_to_local_dist)
           {
-            m_param_.m_tracker->resetLocalMap(loop->m_local_map,
-                                              loop->m_initial_guess);
+            // hand the tracker a pose rebuilt from (x, y, theta), so that its
+            // rotation part is a rotation again: the loop aligner starts from
+            // node.inverse() * robot_in_map, and node poses are composed and
+            // perturbed without ever being re-normalized, while
+            // Isometry2f::inverse() transposes the linear part instead of
+            // inverting it. A scale in those poses is multiplied, not
+            // cancelled, and without this it would become the tracker's pose
+            // and grow from one relocalization to the next
+            m_param_.m_tracker->resetLocalMap(
+                loop->m_local_map,
+                geometry::v2t(geometry::t2v(loop->m_initial_guess)));
 
             updateKeyframeFactors(m_keyframe_, false);
             updateKeyframeFactors(loop->m_local_map, true);
