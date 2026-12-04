@@ -556,7 +556,21 @@ class SLAM_
       {
         if (!short_loops.empty())
         {
-          const auto& loop = *short_loops.begin();
+          // the closest of the local maps the scan was aligned with. The
+          // first one of the set is not always it: the set's comparator falls
+          // back to the graph id whenever the first of the two hints is not
+          // the closer one, so a hint with a lower id is put before a closer
+          // one
+          auto loop = *short_loops.begin();
+
+          for (const auto& short_loop : short_loops)
+          {
+            if (short_loop->m_initial_guess.translation().norm() <
+                loop->m_initial_guess.translation().norm())
+            {
+              loop = short_loop;
+            }
+          }
 
           const geometry::Vector3_<Scalar> delta_to_loop = geometry::t2v(
               loop->m_local_map->estimate().inverse() * m_robot_in_map_);
